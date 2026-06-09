@@ -1,0 +1,231 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function assignmentMap(m) {
+      return m.keys().hasOnly([
+          'assignedBy', 'assignedTo', 'assignedToUid', 'location',
+          'assignedAtMs'
+        ])
+        && m.assignedBy is string
+        && m.assignedTo is string
+        && m.assignedToUid is string
+        && m.assignedToUid.size() >= 1
+        && m.location is string
+        && m.location.size() <= 256
+        && (userDesignation(m.assignedToUid) == 'Officer'
+            || m.location.size() >= 1)
+        && m.assignedAtMs is int;
+    }
+
+    function allowedUserDesignation(d) {
+      return d == 'Officer' || d == 'Engineer' || d == 'Assistant';
+    }
+
+    function assetLocationOk(loc) {
+      return loc is string && loc.size() <= 256;
+    }
+
+    function assetCurrentLocationOk(cl) {
+      return cl is string && cl.size() <= 256;
+    }
+
+    function assetAllowedKeys() {
+      return [
+        'id', 'type', 'company', 'location', 'currentLocation', 'createdAtMs',
+        'imagePath',
+        'assignment', 'createdByUid', 'createdByName',
+        'lastEditedByUid', 'lastEditedByName', 'lastEditedAtMs'
+      ];
+    }
+
+    function createdByImmutable() {
+      return !('createdByUid' in resource.data)
+        ? !('createdByUid' in request.resource.data)
+        : (request.resource.data.createdByUid == resource.data.createdByUid
+            && request.resource.data.createdByName == resource.data.createdByName);
+    }
+
+    /// Safe read — missing user doc or field must not crash the rule (denies otherwise).
+    function userDesignation(uid) {
+      let path = /databases/$(database)/documents/users/$(uid);
+      return exists(path) && 'designation' in get(path).data
+          && get(path).data.designation is string
+          ? get(path).data.designation
+          : '';
+    }
+
+    function assetCurrentLocationFieldOk(data) {
+      return !('currentLocation' in data)
+          || data.currentLocation == null
+          || assetCurrentLocationOk(data.currentLocation);
+    }
+
+    function isOfficer() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDesignation(request.auth.uid) == 'Officer';
+    }
+
+    function assignmentUnchanged() {
+      return request.resource.data.assignment == resource.data.assignment;
+    }
+
+    /// Assignee may only clear their assignment (return); cannot touch core asset fields.
+    function assigneeReturningAsset() {
+      let affected = request.resource.data.diff(resource.data).affectedKeys();
+      return signedIn()
+          && request.resource.data.assignment == null
+          && resource.data.assignment != null
+          && resource.data.assignment.assignedToUid == request.auth.uid
+          && !affected.hasAny([
+            'id', 'type', 'company', 'location', 'currentLocation',
+            'createdAtMs', 'imagePath', 'createdByUid', 'createdByName',
+          ]);
+    }
+
+    function assignmentActivityKeys() {
+      return [
+        'assetId', 'assetType', 'assetCompany',
+        'assignedByUid', 'assignedByName', 'assignedToUid', 'assignedToName',
+        'location', 'assignedAtMs'
+      ];
+    }
+
+    function assignmentActivityCreateOk() {
+      return request.resource.data.keys().hasOnly(assignmentActivityKeys())
+        && request.resource.data.assetId is string
+        && request.resource.data.assetId.size() >= 1
+        && request.resource.data.assetType is string
+        && request.resource.data.assetType.size() <= 256
+        && request.resource.data.assetCompany is string
+        && request.resource.data.assetCompany.size() <= 256
+        && request.resource.data.assignedByUid == request.auth.uid
+        && request.resource.data.assignedByUid is string
+        && request.resource.data.assignedByName is string
+        && request.resource.data.assignedByName.size() <= 256
+        && request.resource.data.assignedToUid is string
+        && request.resource.data.assignedToUid.size() >= 1
+        && request.resource.data.assignedToName is string
+        && request.resource.data.assignedToName.size() <= 256
+        && request.resource.data.location is string
+        && request.resource.data.location.size() <= 256
+        && request.resource.data.assignedAtMs is int;
+    }
+
+    match /assignment_activities/{activityId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && isOfficer() && assignmentActivityCreateOk();
+      allow update, delete: if false;
+    }
+
+    match /assets/{assetId} {
+      // App writes: id, type, company, createdAtMs, imagePath, assignment
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(assetAllowedKeys())
+        && request.resource.data.id == assetId
+        && request.resource.data.id is string
+        && request.resource.data.type is string
+        && request.resource.data.company is string
+        && assetLocationOk(request.resource.data.location)
+        && assetCurrentLocationFieldOk(request.resource.data)
+        && request.resource.data.createdAtMs is int
+        && (request.resource.data.imagePath == null
+            || request.resource.data.imagePath is string)
+        && (request.resource.data.assignment == null
+            || assignmentMap(request.resource.data.assignment))
+        && request.resource.data.createdByUid == request.auth.uid
+        && request.resource.data.createdByName is string
+        && request.resource.data.lastEditedByUid == request.auth.uid
+        && request.resource.data.lastEditedByName is string
+        && request.resource.data.lastEditedAtMs is int;
+
+      allow update: if signedIn()
+        && request.resource.data.keys().hasOnly(assetAllowedKeys())
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdAtMs == resource.data.createdAtMs
+        && request.resource.data.type is string
+        && request.resource.data.company is string
+        && assetLocationOk(request.resource.data.location)
+        && assetCurrentLocationFieldOk(request.resource.data)
+        && (request.resource.data.imagePath == null
+            || request.resource.data.imagePath is string)
+        && (request.resource.data.assignment == null
+            || assignmentMap(request.resource.data.assignment))
+        && createdByImmutable()
+        && (!('lastEditedAtMs' in request.resource.data)
+            || request.resource.data.lastEditedAtMs is int)
+        && (!('lastEditedByUid' in request.resource.data)
+            || request.resource.data.lastEditedByUid is string)
+        && (!('lastEditedByName' in request.resource.data)
+            || request.resource.data.lastEditedByName is string)
+        // Officers may set/replace/clear assignment; assignee may also clear their own assignment.
+        && (assignmentUnchanged()
+            || isOfficer()
+            || assigneeReturningAsset());
+
+      allow delete: if signedIn();
+    }
+
+    // App signup: one document per Firebase Auth user (doc id == uid).
+    match /users/{userId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'email',
+          'fullName',
+          'designation',
+          'password',
+          'createdAtMs'
+        ])
+        && request.resource.data.uid == userId
+        && request.resource.data.email is string
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 1
+        && request.resource.data.designation is string
+        && request.resource.data.password is string
+        && request.resource.data.password.size() >= 6
+        && allowedUserDesignation(request.resource.data.designation)
+        && request.resource.data.createdAtMs is int;
+
+      // Owner updates: merged doc stays a valid user row; only name/email/photo
+      // may change (see affectedKeys guard — not hasOnly on affectedKeys, or
+      // photo-only updates wrongly fail).
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.uid == userId
+        && request.resource.data.createdAtMs == resource.data.createdAtMs
+        && request.resource.data.designation == resource.data.designation
+        && request.resource.data.password == resource.data.password
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 1
+        && request.resource.data.email is string
+        && request.resource.data.email.size() >= 3
+        && (!('photoUrl' in request.resource.data)
+            || request.resource.data.photoUrl == null
+            || (request.resource.data.photoUrl is string
+                && request.resource.data.photoUrl.size() >= 1))
+        && request.resource.data.keys().hasAll([
+             'uid', 'email', 'fullName', 'designation',
+             'password', 'createdAtMs'
+           ])
+        && (request.resource.data.keys().size() == 6
+            || (request.resource.data.keys().size() == 7
+                && 'photoUrl' in request.resource.data))
+        && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['uid', 'designation', 'password', 'createdAtMs']);
+
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+  }
+}

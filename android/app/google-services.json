@@ -1,0 +1,82 @@
+{
+  "project_info": {
+    "project_number": "892445523854",
+    "project_id": "iiapims",
+    "storage_bucket": "iiapims.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:892445523854:android:ca7a06aebcca006222eedf",
+        "android_client_info": {
+          "package_name": "com.app.iiapims"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "892445523854-ibjlb5vcatiran2tlq6grqk1j8g7afjd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCMowQWAfwR4fQ77r4WBcJSaMpBrRjIaW0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "892445523854-ibjlb5vcatiran2tlq6grqk1j8g7afjd.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "892445523854-dbkasdemkbon12qi6g21tfioug8i8dsn.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.app.iiapims"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:892445523854:android:70982224930f2a7722eedf",
+        "android_client_info": {
+          "package_name": "com.app.ims"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "892445523854-ibjlb5vcatiran2tlq6grqk1j8g7afjd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCMowQWAfwR4fQ77r4WBcJSaMpBrRjIaW0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "892445523854-ibjlb5vcatiran2tlq6grqk1j8g7afjd.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "892445523854-dbkasdemkbon12qi6g21tfioug8i8dsn.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.app.iiapims"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
